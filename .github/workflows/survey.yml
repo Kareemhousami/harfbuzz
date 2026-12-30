@@ -1,5 +1,5 @@
 name: width survey
-on: {push: {branches: ['ci/survey']}}
+on: {push: {branches: ['ci/survey-new']}}
 permissions: {contents: read}
 jobs:
   survey:
@@ -11,6 +11,6 @@ jobs:
         with: {python-version: '3.12'}
       - run: |
           (git clone -q --depth 1 --filter=blob:none --no-checkout https://github.com/google/fonts g && cd g && git ls-tree -r --name-only HEAD | grep '\[.*\]\.ttf$' > ../list && git config core.quotepath off && git sparse-checkout set --no-cone '/ofl/**/*\[*.ttf' '/apache/**/*\[*.ttf' '/ufl/**/*\[*.ttf' && git checkout -q) &
-          git clone -q --depth 1 https://github.com/harfbuzz/uharfbuzz && cd uharfbuzz && git submodule -q update --init --depth 1 harfbuzz && cd harfbuzz && git fetch -q --depth 1 https://github.com/harfbuzz/harfbuzz main && git checkout -q FETCH_HEAD && git log -1 --format='HB %H %cd' && cd .. && pip -q install . fonttools && cd ..; wait
+          git clone -q --depth 1 https://github.com/harfbuzz/uharfbuzz && cd uharfbuzz && git submodule -q update --init --depth 1 harfbuzz && cd harfbuzz && git fetch -q --depth 1 https://github.com/Kareemhousami/harfbuzz hvar-instance-advance && git checkout -q FETCH_HEAD && git log -1 --format='HB %H %cd' && cd .. && pip -q install . fonttools && cd ..; wait
           mkdir gf; find g -name '*\[*.ttf' -size -3000k -exec mv {} gf/ \; ; ls gf | wc -l
           for i in 0 1 2 3; do timeout 1800 python survey.py $i 4 2>err$i & done; wait; cat err* | tail -n 5; python sum.py
