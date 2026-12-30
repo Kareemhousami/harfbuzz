@@ -1,0 +1,22 @@
+name: width fix
+on: {push: {branches: ['ci/fix']}}
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy: {fail-fast: false, matrix: {code: [old, new]}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 3}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: |
+          [ ${{ matrix.code }} = old ] && git checkout -q HEAD~2 -- src
+          sudo apt-get -qq update >/dev/null; sudo apt-get -qq install -y libcairo2-dev libfreetype6-dev libglib2.0-dev libicu-dev libpng-dev pkg-config >/dev/null 2>&1
+          pip -q install -r .ci/requirements.txt --require-hashes || pip -q install meson ninja fonttools
+          meson setup build -Dwerror=true >/dev/null && meson compile -C build > c.log 2>&1 || tail -30 c.log; grep -E 'warning' c.log | head
+          export LD_LIBRARY_PATH=$PWD/build/src; mkdir -p test/subset/data/expected/hvar_instance_missing_gvar
+          for d in "" -DHB_NO_VAR -DHB_TINY -DHB_LEAN -DHB_NO_VERTICAL; do for f in harfbuzz.cc harfbuzz-subset.cc; do g++ -std=c++11 -fno-exceptions -fno-rtti -Wall -Wextra -Wno-unused-parameter $d -c src/$f -o /dev/null > w.log 2>&1 && echo "BUILD ok   $f $d $(grep -c warning: w.log) warnings" || { echo "BUILD FAIL $f $d"; grep -m3 error w.log; }; done; done
+          meson test -C build --no-rebuild > t.log 2>&1 || true; grep -aE '^ *[0-9]+/[0-9]+ .*(FAIL|TIMEOUT|ERROR)|^(Ok|Fail|Expected|Timeout|Skipped)' t.log || true
+          echo ==DIFFS; python zz/diffs.py
