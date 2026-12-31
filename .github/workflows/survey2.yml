@@ -1,0 +1,19 @@
+name: width survey detail
+on: {push: {branches: ['ci/survey-detail']}}
+permissions: {contents: read}
+jobs:
+  survey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: |
+          (git clone -q --depth 1 --filter=blob:none --no-checkout https://github.com/google/fonts g && cd g && git ls-tree -r --name-only HEAD | grep '\[.*\]\.ttf$' > ../list && git config core.quotepath off && git sparse-checkout set --no-cone '/ofl/**/*\[*.ttf' '/apache/**/*\[*.ttf' '/ufl/**/*\[*.ttf' && git checkout -q && git log -1 --format='GF %H %cd') &
+          git clone -q --depth 1 https://github.com/harfbuzz/uharfbuzz && cd uharfbuzz && git submodule -q update --init --depth 1 harfbuzz && cd harfbuzz && git fetch -q --depth 1 https://github.com/harfbuzz/harfbuzz main && git checkout -q FETCH_HEAD && git log -1 --format='HB %H %cd' && cd .. && pip -q install . fonttools freetype-py && cd ..; wait
+          python -c "import fontTools,freetype,uharfbuzz as hb; print('fontTools',fontTools.version,'FreeType',freetype.version(),'HarfBuzz',hb.version_string())"
+          mkdir gf; find g -name '*\[*.ttf' -size -3000k -exec mv {} gf/ \; ; ls gf | wc -l
+          for i in 0 1 2 3; do timeout 2400 python survey2.py $i 4 2>err$i & done; wait; cat err* | tail -n 20; python sum2.py
+      - uses: actions/upload-artifact@v4
+        with: {name: out, path: 'out*.json'}
